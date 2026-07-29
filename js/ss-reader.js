@@ -236,7 +236,7 @@ $(function(){
     }
   });
 
-  $(document).on('click', 'span.highlight_blue, span.highlight_orange, span.highlight_yellow, span.highlight_green, span.highlight_underline', function(){
+  $(document).on('click', '.highlight_blue, .highlight_orange, .highlight_yellow, .highlight_green, .highlight_underline', function(){
     var selectedHighlight = ssReader.highlighter.getHighlightForElement(this);
     SSBridge.onHighlightClicked(parseInt(selectedHighlight.id));
   });
