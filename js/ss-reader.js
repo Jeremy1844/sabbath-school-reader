@@ -173,41 +173,58 @@ $(function(){
     window.SSBridge = Class({
       $singleton: true,
       urlBase: "sabbath-school://ss",
+      bridgeVersion: 1,
 
-      request: function(data){
-        window.location = this.urlBase + data;
+      request: function(parameters){
+        var query = [
+          "bridgeVersion=" + encodeURIComponent(String(this.bridgeVersion))
+        ];
+
+        for (var key in parameters) {
+          if (Object.prototype.hasOwnProperty.call(parameters, key)) {
+            query.push(
+              encodeURIComponent(key) + "=" +
+              encodeURIComponent(String(parameters[key]))
+            );
+          }
+        }
+
+        window.location = this.urlBase + "?" + query.join("&");
       },
 
       onReady: function(){
-        this.request("?ready=true");
+        this.request({ready: true});
       },
 
       onReceiveHighlights: function(highlights){
-        this.request("?highlights=" + highlights);
+        this.request({highlights: highlights});
       },
 
       onVerseClick: function(verse){
-        this.request("?verse=" + verse);
+        this.request({verse: verse});
       },
 
       onCommentsClick: function(comments, elementId){
-        this.request("?comment=" + comments + "&elementId=" + elementId);
+        this.request({
+          comment: comments,
+          elementId: elementId
+        });
       },
 
       onHighlightClicked: function(highlightId){
-        this.request("?highlightId=" + highlightId);
+        this.request({highlightId: highlightId});
       },
 
       onCopy: function(text){
-        this.request("?copy=" + text);
+        this.request({copy: text});
       },
 
       onShare: function(text){
-        this.request("?share=" + text);
+        this.request({share: text});
       },
 
       onSearch: function(text){
-        this.request("?search=" + text);
+        this.request({search: text});
       },
 
       focusin: function(){},
