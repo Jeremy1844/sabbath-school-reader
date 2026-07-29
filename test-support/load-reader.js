@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function createCollection() {
+function createCollection(state) {
   const collection = {};
   const chainMethods = [
     "addClass",
@@ -17,7 +17,6 @@ function createCollection() {
     "focusout",
     "height",
     "hide",
-    "on",
     "removeClass",
     "show",
     "trigger"
@@ -31,6 +30,12 @@ function createCollection() {
   collection.find = () => collection;
   collection.is = () => false;
   collection.next = () => collection;
+  collection.on = (eventName, selector) => {
+    if (typeof selector === "string") {
+      state.delegatedEvents.push({ eventName, selector });
+    }
+    return collection;
+  };
   collection.parent = () => collection;
   collection.val = () => collection;
 
@@ -40,6 +45,7 @@ function createCollection() {
 function loadReader(options = {}) {
   const state = {
     classAppliers: [],
+    delegatedEvents: [],
     rangyInitialized: false
   };
   const highlighter = {
@@ -96,7 +102,7 @@ function loadReader(options = {}) {
     if (typeof selector === "function") {
       selector();
     }
-    return createCollection();
+    return createCollection(state);
   };
 
   vm.createContext(context);
