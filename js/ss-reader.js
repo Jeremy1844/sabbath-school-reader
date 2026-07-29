@@ -1,5 +1,3 @@
-timeout = null;
-
 var userAgent = window.navigator.userAgent.toLowerCase(),
     iOS = /iphone|ipod|macintosh|ipad/.test(userAgent);
 
@@ -10,6 +8,7 @@ $(function(){
     init: function() {
       rangy.init();
 
+      this.commentSaveStates = {};
       this.highlighter = rangy.createHighlighter();
 
       this.appliers = {
@@ -99,6 +98,60 @@ $(function(){
     setComment: function(comment, inputId){
       $("#"+inputId).val(ssReader.base64decode(comment));
       $("#"+inputId).trigger("input", ["true"]);
+    },
+
+    scheduleCommentSave: function(elementId, value){
+      var existingState = this.commentSaveStates[elementId];
+
+      if (existingState && existingState.timeout !== null) {
+        clearTimeout(existingState.timeout);
+      }
+
+      var reader = this;
+      var state = {
+        timeout: null,
+        value: value
+      };
+
+      state.timeout = setTimeout(function(){
+        state.timeout = null;
+        reader.flushCommentSave(elementId);
+      }, 1000);
+
+      this.commentSaveStates[elementId] = state;
+    },
+
+    flushCommentSave: function(elementId){
+      var state = this.commentSaveStates[elementId];
+
+      if (!state) {
+        return false;
+      }
+
+      if (state.timeout !== null) {
+        clearTimeout(state.timeout);
+      }
+
+      delete this.commentSaveStates[elementId];
+      SSBridge.onCommentsClick(
+          this.base64encode(state.value),
+          elementId
+      );
+      return true;
+    },
+
+    flushAllCommentSaves: function(){
+      var elementIds = [];
+
+      for (var elementId in this.commentSaveStates) {
+        if (this.commentSaveStates.hasOwnProperty(elementId)) {
+          elementIds.push(elementId);
+        }
+      }
+
+      for (var i = 0; i < elementIds.length; i++) {
+        this.flushCommentSave(elementIds[i]);
+      }
     },
 
     highlightSelection: function(color, highlightId){
@@ -247,20 +300,15 @@ $(function(){
       $(this).next().css({'height': 'auto', 'overflow-y': 'hidden'}).height(this.scrollHeight);
 
       if (!isInit) {
-        var that = this;
-        if (timeout !== null) {
-          clearTimeout(timeout);
-        }
-        timeout = setTimeout(function () {
-          SSBridge.onCommentsClick(
-              ssReader.base64encode($(that).val()),
-              $(that).attr("id")
-          );
-        }, 1000);
+        ssReader.scheduleCommentSave(
+            $(this).attr("id"),
+            $(this).val()
+        );
       }
     }).focusin(function(){
       SSBridge.focusin();
     }).focusout(function(){
+      ssReader.flushCommentSave($(this).attr("id"));
       SSBridge.focusout();
     });
     var border = $("<div class='textarea-border' />");
@@ -270,5 +318,15 @@ $(function(){
     $(border).appendTo(container);
 
     $(this).after(container);
+  });
+
+  $(window).on("pagehide", function(){
+    ssReader.flushAllCommentSaves();
+  });
+
+  $(document).on("visibilitychange", function(){
+    if (document.visibilityState === "hidden") {
+      ssReader.flushAllCommentSaves();
+    }
   });
 });
