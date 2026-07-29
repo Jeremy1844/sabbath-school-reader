@@ -19,11 +19,21 @@ const deployWorkflow = path.join(
 const sourceSha = "0123456789abcdef0123456789abcdef01234567";
 
 function build(outputDirectory, sha = sourceSha) {
+  return buildFromRoot(repositoryRoot, outputDirectory, sha);
+}
+
+function buildFromRoot(root, outputDirectory, sha = sourceSha) {
   return spawnSync(
     process.execPath,
-    [buildScript, "--source-sha", sha, "--output", outputDirectory],
+    [
+      path.join(root, "scripts", "build-reader.js"),
+      "--source-sha",
+      sha,
+      "--output",
+      outputDirectory,
+    ],
     {
-      cwd: repositoryRoot,
+      cwd: root,
       encoding: "utf8",
     },
   );
@@ -31,6 +41,25 @@ function build(outputDirectory, sha = sourceSha) {
 
 function sha256(buffer) {
   return crypto.createHash("sha256").update(buffer).digest("hex");
+}
+
+function writeSyntheticRuntime(root, eol, fontBytes) {
+  const textFiles = new Map([
+    ["index.html", "<!doctype html>\n<title>Reader fixture</title>\n"],
+    ["css/fixture.css", "body {\n  color: #123456;\n}\n"],
+    ["js/fixture.js", '"use strict";\nwindow.fixture = true;\n'],
+  ]);
+
+  fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
+  fs.copyFileSync(buildScript, path.join(root, "scripts", "build-reader.js"));
+  for (const [relativePath, contents] of textFiles) {
+    const destination = path.join(root, relativePath);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, contents.replaceAll("\n", eol), "utf8");
+  }
+  const fontPath = path.join(root, "fonts", "fixture.ttf");
+  fs.mkdirSync(path.dirname(fontPath), { recursive: true });
+  fs.writeFileSync(fontPath, fontBytes);
 }
 
 function runtimeFiles() {
@@ -121,6 +150,49 @@ test("builds a byte-for-byte deterministic, narrowly scoped reader ZIP", (t) => 
     assert.equal(entry.dosTime, 0, `${entry.name} has a stable midnight time`);
     assert.equal(entry.dosDate, 33, `${entry.name} has a 1980-01-01 date`);
   }
+});
+
+test("builds identical artifacts from equivalent LF and CRLF checkouts", (t) => {
+  const temporaryRoot = fs.mkdtempSync(
+    path.join(repositoryRoot, ".reader-eol-"),
+  );
+  t.after(() => fs.rmSync(temporaryRoot, { recursive: true, force: true }));
+  const fontBytes = Buffer.from([0x00, 0x0a, 0x0d, 0x1a, 0x80, 0xff]);
+  const lfRoot = path.join(temporaryRoot, "lf");
+  const crlfRoot = path.join(temporaryRoot, "crlf");
+  writeSyntheticRuntime(lfRoot, "\n", fontBytes);
+  writeSyntheticRuntime(crlfRoot, "\r\n", fontBytes);
+
+  const variants = [lfRoot, crlfRoot].map((root) => {
+    const output = path.join(root, "dist");
+    const result = buildFromRoot(root, output);
+    assert.equal(result.status, 0, result.stderr);
+    const zip = fs.readFileSync(
+      path.join(output, "sabbath-school-reader-latest.zip"),
+    );
+    const manifestBytes = fs.readFileSync(
+      path.join(output, "reader-manifest.json"),
+    );
+    const checksum = fs.readFileSync(
+      path.join(output, "sabbath-school-reader-latest.zip.sha256"),
+    );
+    const manifest = JSON.parse(manifestBytes.toString("utf8"));
+    const font = manifest.files.find(
+      (entry) => entry.path === "fonts/fixture.ttf",
+    );
+    assert.deepEqual(font, {
+      path: "fonts/fixture.ttf",
+      bytes: fontBytes.length,
+      sha256: sha256(fontBytes),
+    });
+    return {
+      zip: sha256(zip),
+      manifest: sha256(manifestBytes),
+      checksum: checksum.toString("utf8"),
+    };
+  });
+
+  assert.deepEqual(variants[0], variants[1]);
 });
 
 test("emits a source-bound manifest and matching external checksum", (t) => {
