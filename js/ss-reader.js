@@ -146,11 +146,82 @@ $(function(){
       } catch(err){}
     },
 
-    setHighlights: function(serializedHighlight){
+    stageHighlights: function(serializedHighlight){
+      var stagedHighlighter = rangy.createHighlighter();
+      var appliersByClassName = {};
+
+      for (var color in this.appliers) {
+        if (!this.appliers.hasOwnProperty(color)) {
+          continue;
+        }
+
+        var applier = this.appliers[color];
+        appliersByClassName[applier.className] = applier;
+        stagedHighlighter.addClassApplier({
+          className: applier.className,
+          applyToRange: function(){},
+          undoToRange: function(){},
+          getElementsWithClassIntersectingRange: function(){
+            return [];
+          }
+        });
+      }
+
+      stagedHighlighter.deserialize(serializedHighlight);
+
+      for (var i = 0; i < stagedHighlighter.highlights.length; i++) {
+        var highlight = stagedHighlighter.highlights[i];
+        var realApplier = appliersByClassName[highlight.classApplier.className];
+
+        if (!realApplier) {
+          throw new Error("Unsupported highlight class");
+        }
+
+        highlight.classApplier = realApplier;
+        highlight.applied = false;
+      }
+
+      return stagedHighlighter.highlights;
+    },
+
+    replaceHighlights: function(stagedHighlights){
+      var appliedHighlights = [];
+
+      this.highlighter.removeAllHighlights();
+
       try {
-        this.highlighter.removeAllHighlights();
-        this.highlighter.deserialize(serializedHighlight);
-      } catch(err){}
+        for (var i = 0; i < stagedHighlights.length; i++) {
+          stagedHighlights[i].apply();
+          appliedHighlights.push(stagedHighlights[i]);
+        }
+        this.highlighter.highlights = stagedHighlights;
+      } catch(err) {
+        for (var j = appliedHighlights.length - 1; j >= 0; j--) {
+          try {
+            appliedHighlights[j].unapply();
+          } catch(rollbackErr){}
+        }
+        this.highlighter.highlights = [];
+        throw err;
+      }
+    },
+
+    setHighlights: function(serializedHighlight){
+      var previousHighlights = this.getHighlights();
+
+      try {
+        var stagedHighlights = this.stageHighlights(serializedHighlight);
+        this.replaceHighlights(stagedHighlights);
+        return true;
+      } catch(err){
+        if (typeof previousHighlights === "string") {
+          try {
+            var rollbackHighlights = this.stageHighlights(previousHighlights);
+            this.replaceHighlights(rollbackHighlights);
+          } catch(rollbackErr){}
+        }
+        return false;
+      }
     },
 
     copy: function(){
