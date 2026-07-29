@@ -40,6 +40,7 @@ function createCollection() {
 function loadReader(options = {}) {
   const state = {
     classAppliers: [],
+    highlighterCreations: 0,
     rangyInitialized: false
   };
   const highlighter = {
@@ -81,6 +82,10 @@ function loadReader(options = {}) {
         return { className };
       },
       createHighlighter() {
+        const creationIndex = state.highlighterCreations++;
+        if (options.createHighlighter) {
+          return options.createHighlighter(creationIndex, highlighter);
+        }
         return highlighter;
       },
       init() {
