@@ -114,6 +114,9 @@ $(function(){
       };
 
       state.timeout = setTimeout(function(){
+        if (reader.commentSaveStates[elementId] !== state) {
+          return;
+        }
         state.timeout = null;
         reader.flushCommentSave(elementId);
       }, 1000);
