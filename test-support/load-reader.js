@@ -91,7 +91,7 @@ function loadReader(options = {}) {
   };
 
   context.window = context;
-  context.navigator = { userAgent: "node-test" };
+  context.navigator = { userAgent: options.userAgent || "node-test" };
   context.$ = (selector) => {
     if (typeof selector === "function") {
       selector();
