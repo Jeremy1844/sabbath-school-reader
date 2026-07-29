@@ -260,6 +260,55 @@ test("a cleared stale timer cannot flush a newer value early", () => {
   ]);
 });
 
+test("a bridge failure retains its field while other pending fields flush", () => {
+  const textareas = [];
+  const saves = [];
+  const timers = createFakeTimers();
+  let failFirstField = true;
+  const { context } = loadReader({
+    bridge: {
+      onCommentsClick(value, elementId) {
+        if (elementId === "input-0" && failFirstField) {
+          failFirstField = false;
+          throw new Error("bridge unavailable");
+        }
+        saves.push({ elementId, value });
+      }
+    },
+    clearTimeout: timers.clearTimeout,
+    createJQuery() {
+      return createCommentJQuery(textareas);
+    },
+    setTimeout: timers.setTimeout
+  });
+
+  textareas[0].value = "first answer";
+  textareas[0].inputHandler.call(textareas[0], {}, false);
+  textareas[1].value = "second answer";
+  textareas[1].inputHandler.call(textareas[1], {}, false);
+
+  assert.throws(
+    () => context.ssReader.flushAllCommentSaves(),
+    /bridge unavailable/
+  );
+  assert.equal(timers.pendingCount(), 0);
+  assert.deepEqual(
+    saves.map((save) => save.elementId),
+    ["input-1"]
+  );
+  assert.ok(context.ssReader.commentSaveStates["input-0"]);
+  assert.equal(context.ssReader.commentSaveStates["input-1"], undefined);
+
+  assert.equal(context.ssReader.flushCommentSave("input-0"), true);
+  assert.deepEqual(
+    saves.map((save) => save.elementId),
+    ["input-1", "input-0"]
+  );
+
+  timers.runAll();
+  assert.equal(saves.length, 2);
+});
+
 test("pagehide flushes every pending field without later duplicates", () => {
   const textareas = [];
   const saves = [];
