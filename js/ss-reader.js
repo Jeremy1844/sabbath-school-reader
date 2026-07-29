@@ -133,18 +133,27 @@ $(function(){
 
       if (state.timeout !== null) {
         clearTimeout(state.timeout);
+        state.timeout = null;
       }
 
       delete this.commentSaveStates[elementId];
-      SSBridge.onCommentsClick(
-          this.base64encode(state.value),
-          elementId
-      );
+      try {
+        SSBridge.onCommentsClick(
+            this.base64encode(state.value),
+            elementId
+        );
+      } catch(err) {
+        if (!this.commentSaveStates.hasOwnProperty(elementId)) {
+          this.commentSaveStates[elementId] = state;
+        }
+        throw err;
+      }
       return true;
     },
 
     flushAllCommentSaves: function(){
       var elementIds = [];
+      var firstError = null;
 
       for (var elementId in this.commentSaveStates) {
         if (this.commentSaveStates.hasOwnProperty(elementId)) {
@@ -153,7 +162,17 @@ $(function(){
       }
 
       for (var i = 0; i < elementIds.length; i++) {
-        this.flushCommentSave(elementIds[i]);
+        try {
+          this.flushCommentSave(elementIds[i]);
+        } catch(err) {
+          if (firstError === null) {
+            firstError = err;
+          }
+        }
+      }
+
+      if (firstError !== null) {
+        throw firstError;
       }
     },
 
