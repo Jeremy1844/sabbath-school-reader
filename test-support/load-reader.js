@@ -57,23 +57,29 @@ function loadReader(options = {}) {
 
   Object.assign(highlighter, options.highlighter);
 
+  const bridge = {
+    focusin() {},
+    focusout() {},
+    onCommentsClick() {},
+    onCopy() {},
+    onHighlightClicked() {},
+    onReady() {},
+    onReceiveHighlights() {},
+    onSearch() {},
+    onShare() {},
+    onVerseClick() {}
+  };
+  Object.assign(bridge, options.bridge);
+
   const context = {
+    btoa(value) {
+      return Buffer.from(value, "binary").toString("base64");
+    },
     Class(definition) {
       return definition;
     },
-    SSBridge: {
-      focusin() {},
-      focusout() {},
-      onCommentsClick() {},
-      onCopy() {},
-      onHighlightClicked() {},
-      onReady() {},
-      onReceiveHighlights() {},
-      onSearch() {},
-      onShare() {},
-      onVerseClick() {}
-    },
-    clearTimeout,
+    SSBridge: bridge,
+    clearTimeout: options.clearTimeout || clearTimeout,
     console,
     document: {},
     rangy: {
@@ -87,17 +93,19 @@ function loadReader(options = {}) {
         state.rangyInitialized = true;
       }
     },
-    setTimeout
+    setTimeout: options.setTimeout || setTimeout
   };
 
   context.window = context;
   context.navigator = { userAgent: "node-test" };
-  context.$ = (selector) => {
-    if (typeof selector === "function") {
-      selector();
-    }
-    return createCollection();
-  };
+  context.$ = options.createJQuery
+    ? options.createJQuery(context)
+    : (selector) => {
+        if (typeof selector === "function") {
+          selector();
+        }
+        return createCollection();
+      };
 
   vm.createContext(context);
   const readerSource = fs.readFileSync(
