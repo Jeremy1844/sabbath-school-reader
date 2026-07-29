@@ -7,9 +7,13 @@ const { loadReader } = require("../test-support/load-reader");
 
 function createFakeTimers() {
   let nextId = 1;
+  const callbacks = new Map();
   const pending = new Map();
 
   return {
+    callback(id) {
+      return callbacks.get(id);
+    },
     clearTimeout(id) {
       pending.delete(id);
     },
@@ -25,6 +29,7 @@ function createFakeTimers() {
     },
     setTimeout(callback) {
       const id = nextId++;
+      callbacks.set(id, callback);
       pending.set(id, callback);
       return id;
     }
@@ -215,6 +220,44 @@ test("blur flushes the latest field value once and cancels its timer", () => {
 
   timers.runAll();
   assert.equal(saves.length, 1);
+});
+
+test("a cleared stale timer cannot flush a newer value early", () => {
+  const textareas = [];
+  const saves = [];
+  const timers = createFakeTimers();
+  const { context } = loadReader({
+    bridge: {
+      onCommentsClick(value, elementId) {
+        saves.push({ elementId, value });
+      }
+    },
+    clearTimeout: timers.clearTimeout,
+    createJQuery() {
+      return createCommentJQuery(textareas);
+    },
+    setTimeout: timers.setTimeout
+  });
+
+  textareas[0].value = "first";
+  textareas[0].inputHandler.call(textareas[0], {}, false);
+  const firstTimer = context.ssReader.commentSaveStates["input-0"].timeout;
+  const staleCallback = timers.callback(firstTimer);
+
+  textareas[0].value = "latest";
+  textareas[0].inputHandler.call(textareas[0], {}, false);
+  staleCallback();
+
+  assert.equal(saves.length, 0);
+  assert.equal(timers.pendingCount(), 1);
+
+  timers.runAll();
+  assert.deepEqual(saves, [
+    {
+      elementId: "input-0",
+      value: context.ssReader.base64encode("latest")
+    }
+  ]);
 });
 
 test("pagehide flushes every pending field without later duplicates", () => {
