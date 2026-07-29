@@ -11,6 +11,7 @@ const artifactName = "sabbath-school-reader-latest.zip";
 const manifestName = "reader-manifest.json";
 const checksumName = `${artifactName}.sha256`;
 const stableDate = new Date(Date.UTC(1980, 0, 1, 0, 0, 0));
+const canonicalTextExtensions = new Set([".css", ".html", ".js"]);
 
 function parseArguments(argv) {
   const options = { output: path.join(repositoryRoot, "dist") };
@@ -43,6 +44,38 @@ function sha256(bytes) {
   return crypto.createHash("sha256").update(bytes).digest("hex");
 }
 
+function canonicalRuntimeBytes(relativePath, bytes) {
+  if (!canonicalTextExtensions.has(path.posix.extname(relativePath))) {
+    return bytes;
+  }
+
+  const firstCarriageReturn = bytes.indexOf(0x0d);
+  if (firstCarriageReturn === -1) {
+    return bytes;
+  }
+
+  const canonical = Buffer.allocUnsafe(bytes.length);
+  bytes.copy(canonical, 0, 0, firstCarriageReturn);
+  let outputIndex = firstCarriageReturn;
+  for (
+    let inputIndex = firstCarriageReturn;
+    inputIndex < bytes.length;
+    inputIndex += 1
+  ) {
+    if (bytes[inputIndex] === 0x0d) {
+      canonical[outputIndex] = 0x0a;
+      outputIndex += 1;
+      if (bytes[inputIndex + 1] === 0x0a) {
+        inputIndex += 1;
+      }
+    } else {
+      canonical[outputIndex] = bytes[inputIndex];
+      outputIndex += 1;
+    }
+  }
+  return canonical.subarray(0, outputIndex);
+}
+
 function collectRuntimeFiles() {
   const files = [];
 
@@ -71,7 +104,10 @@ function collectRuntimeFiles() {
     ) {
       throw new Error(`Unsafe runtime path: ${normalizedPath}`);
     }
-    const bytes = fs.readFileSync(absolutePath);
+    const bytes = canonicalRuntimeBytes(
+      normalizedPath,
+      fs.readFileSync(absolutePath),
+    );
     files.push({
       path: normalizedPath,
       bytes,

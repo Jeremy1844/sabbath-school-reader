@@ -221,7 +221,16 @@ test("emits a source-bound manifest and matching external checksum", (t) => {
     runtimeFiles(),
   );
   for (const entry of manifest.files) {
-    const bytes = fs.readFileSync(path.join(repositoryRoot, entry.path));
+    const sourceBytes = fs.readFileSync(path.join(repositoryRoot, entry.path));
+    const bytes = /\.(?:css|html|js)$/.test(entry.path)
+      ? Buffer.from(
+          sourceBytes
+            .toString("utf8")
+            .replaceAll("\r\n", "\n")
+            .replaceAll("\r", "\n"),
+          "utf8",
+        )
+      : sourceBytes;
     assert.equal(entry.bytes, bytes.length);
     assert.equal(entry.sha256, sha256(bytes));
   }
