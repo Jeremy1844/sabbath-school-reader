@@ -40,10 +40,13 @@ test("keeps the npm v3 lock aligned with the runtime contract", () => {
 test("uses the frozen hosted runner and Node setup boundary", () => {
   assert.match(workflow, /^\s+runs-on:\s+ubuntu-24\.04\s*$/m);
   assert.doesNotMatch(workflow, /^\s+runs-on:\s+ubuntu-latest\s*$/m);
-  assert.match(workflow, /^\s+- uses:\s+actions\/checkout@v7\s*$/m);
   assert.match(
     workflow,
-    /^\s+- uses:\s+actions\/setup-node@v7\s*\r?\n\s+with:\r?\n\s+node-version-file:\s+\.node-version\s*\r?\n\s+cache:\s+npm\s*\r?\n\s+check-latest:\s+false\s*$/m,
+    /^\s+- uses:\s+actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\s+# v7\.0\.1\s*$/m,
+  );
+  assert.match(
+    workflow,
+    /^\s+- uses:\s+actions\/setup-node@820762786026740c76f36085b0efc47a31fe5020\s+# v7\.0\.0\s*\r?\n\s+with:\r?\n\s+node-version-file:\s+\.node-version\s*\r?\n\s+cache:\s+npm\s*\r?\n\s+check-latest:\s+false\s*$/m,
   );
   assert.doesNotMatch(workflow, /check-latest:\s+true/);
 });
