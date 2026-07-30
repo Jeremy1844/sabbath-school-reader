@@ -146,6 +146,49 @@ $(function(){
       } catch(err){}
     },
 
+    validateSerializedHighlights: function(serializedHighlight, appliersByClassName){
+      if (typeof serializedHighlight !== "string") {
+        throw new Error("Serialized highlights are invalid");
+      }
+
+      var records = serializedHighlight.split("|");
+      if (records.shift() !== "type:textContent") {
+        throw new Error("Serialized highlights are invalid");
+      }
+
+      for (var i = 0; i < records.length; i++) {
+        var fields = records[i].split("$");
+        if (fields.length < 4) {
+          throw new Error("Serialized highlights are invalid");
+        }
+
+        var numbers = [fields[0], fields[1], fields[2]];
+        for (var j = 0; j < numbers.length; j++) {
+          if (!/^\d+$/.test(numbers[j])) {
+            throw new Error("Serialized highlights are invalid");
+          }
+          numbers[j] = Number(numbers[j]);
+          if (numbers[j] > 9007199254740991) {
+            throw new Error("Serialized highlights are invalid");
+          }
+        }
+
+        var start = numbers[0];
+        var end = numbers[1];
+        if (start >= end || !appliersByClassName[fields[3]]) {
+          throw new Error("Serialized highlights are invalid");
+        }
+
+        var containerElementId = fields[4] || null;
+        var container = containerElementId ?
+          document.getElementById(containerElementId) : document.body;
+        if (!container || typeof container.textContent !== "string" ||
+            end > container.textContent.length) {
+          throw new Error("Serialized highlights are invalid");
+        }
+      }
+    },
+
     stageHighlights: function(serializedHighlight){
       var stagedHighlighter = rangy.createHighlighter();
       var appliersByClassName = {};
@@ -167,6 +210,7 @@ $(function(){
         });
       }
 
+      this.validateSerializedHighlights(serializedHighlight, appliersByClassName);
       stagedHighlighter.deserialize(serializedHighlight);
 
       for (var i = 0; i < stagedHighlighter.highlights.length; i++) {
@@ -185,20 +229,20 @@ $(function(){
     },
 
     replaceHighlights: function(stagedHighlights){
-      var appliedHighlights = [];
+      var attemptedHighlights = [];
 
       this.highlighter.removeAllHighlights();
 
       try {
         for (var i = 0; i < stagedHighlights.length; i++) {
+          attemptedHighlights.push(stagedHighlights[i]);
           stagedHighlights[i].apply();
-          appliedHighlights.push(stagedHighlights[i]);
         }
         this.highlighter.highlights = stagedHighlights;
       } catch(err) {
-        for (var j = appliedHighlights.length - 1; j >= 0; j--) {
+        for (var j = attemptedHighlights.length - 1; j >= 0; j--) {
           try {
-            appliedHighlights[j].unapply();
+            attemptedHighlights[j].unapply();
           } catch(rollbackErr){}
         }
         this.highlighter.highlights = [];

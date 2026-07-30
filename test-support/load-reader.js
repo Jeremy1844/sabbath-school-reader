@@ -76,7 +76,12 @@ function loadReader(options = {}) {
     },
     clearTimeout,
     console,
-    document: {},
+    document: {
+      body: { textContent: "synthetic reader content" },
+      getElementById() {
+        return null;
+      }
+    },
     rangy: {
       createClassApplier(className) {
         return { className };
