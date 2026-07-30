@@ -2,6 +2,7 @@
   "name": "@adventech/sabbath-school-reader",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "npm@11.16.0",
   "scripts": {
     "build": "node scripts/build-reader.js",
     "test": "node --test"
@@ -10,6 +11,7 @@
     "archiver": "8.0.0"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=24.18.0 <25",
+    "npm": "11.16.0"
   }
 }

@@ -261,7 +261,9 @@ test("exposes the deterministic builder through the package contract", () => {
     fs.readFileSync(path.join(repositoryRoot, "package.json"), "utf8"),
   );
   assert.equal(packageJson.scripts.build, "node scripts/build-reader.js");
-  assert.equal(packageJson.engines.node, ">=18");
+  assert.equal(packageJson.engines.node, ">=24.18.0 <25");
+  assert.equal(packageJson.engines.npm, "11.16.0");
+  assert.equal(packageJson.packageManager, "npm@11.16.0");
 });
 
 test("deploys only the tested, source-bound artifact and verifies its checksum", () => {
